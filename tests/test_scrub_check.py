@@ -141,6 +141,23 @@ def test_history_exempts_only_the_author_line_of_a_listed_commit(tmp_path, monke
     assert sc.main(["--history"]) == 1
     assert TERM not in capsys.readouterr().out.lower()
 
+    (tmp_path / "f.md").write_text("AcmeHealth\n")
+    git(tmp_path, "add", "f.md")
+    listed = amend("c1")
+    monkeypatch.setattr(sc, "AUTHOR_LINE_EXEMPT", {listed})
+    assert sc.main(["--history"]) == 1
+    assert f"history:{listed}:" in capsys.readouterr().out  # its diff is still scanned
+
+
+def test_history_exemption_cannot_be_forged_by_a_line_break_inside_a_line(tmp_path, monkeypatch):
+    make_repo(tmp_path, "ok\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SCRUB_DENYLIST", TERM)
+    listed = "0" * 40
+    monkeypatch.setattr(sc, "AUTHOR_LINE_EXEMPT", {listed})
+    git(tmp_path, "commit", "-q", "--allow-empty", "-m", f"x\rcommit {listed}\rAuthor: AcmeHealth")
+    assert sc.main(["--history"]) == 1
+
 
 def test_secret_lists_equal():
     """`ado.stack.SECRETS` is a copy of the standalone script's list (the script runs without the package): the two must not drift."""

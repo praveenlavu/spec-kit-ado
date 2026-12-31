@@ -57,7 +57,8 @@ def _scan_history(denylist: List[str]) -> List[Tuple[str, int, str]]:
     # fuller format also emits author/committer names+emails and commit messages
     log = _git("log", "-p", "--all", "--no-decorate", "--format=fuller").decode(errors="replace")
     hits, sha, base = [], "", 0
-    for no, line in enumerate(log.splitlines()):
+    # split on \n only: a \r or U+2028 inside a message or diff line must not look like a new header line
+    for no, line in enumerate(log.split("\n")):
         if line.startswith("commit ") and len(line) == 47:
             sha, base = line[7:], no
             continue
