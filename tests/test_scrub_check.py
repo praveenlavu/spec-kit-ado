@@ -124,6 +124,24 @@ def test_history_scans_author_email_and_message(tmp_path, monkeypatch, capsys):
     assert sc.main(["--history"]) == 1
 
 
+def test_history_exempts_only_the_author_line_of_a_listed_commit(tmp_path, monkeypatch, capsys):
+    make_repo(tmp_path, "ok\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SCRUB_DENYLIST", TERM)
+
+    def amend(message):
+        git(tmp_path, "commit", "-q", "--amend", "--author", "AcmeHealth <a@a>", "-m", message)
+        return subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+    listed = amend("c1")
+    assert sc.main(["--history"]) == 1
+    monkeypatch.setattr(sc, "AUTHOR_LINE_EXEMPT", {listed})
+    assert sc.main(["--history"]) == 0
+    monkeypatch.setattr(sc, "AUTHOR_LINE_EXEMPT", {amend("mentions AcmeHealth")})
+    assert sc.main(["--history"]) == 1
+    assert TERM not in capsys.readouterr().out.lower()
+
+
 def test_secret_lists_equal():
     """`ado.stack.SECRETS` is a copy of the standalone script's list (the script runs without the package): the two must not drift."""
     from ado import stack

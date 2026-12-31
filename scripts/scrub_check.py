@@ -15,6 +15,9 @@ from pathlib import Path
 from typing import List, Mapping, Optional, Tuple
 
 DENYLIST_FILE = ".scrub-denylist"
+# Published commits whose "Author:" line is accepted as it is (a squash merge made on the web carries the
+# account display name). Their message and diff are still scanned.
+AUTHOR_LINE_EXEMPT = {"75f9a844eb9e955e825235cd22818eb168f2e7d5"}
 SECRETS = [
     ("github-token", re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}")),
     ("github-pat", re.compile(r"github_pat_[A-Za-z0-9_]{22,}")),
@@ -57,6 +60,8 @@ def _scan_history(denylist: List[str]) -> List[Tuple[str, int, str]]:
     for no, line in enumerate(log.splitlines()):
         if line.startswith("commit ") and len(line) == 47:
             sha, base = line[7:], no
+            continue
+        if sha in AUTHOR_LINE_EXEMPT and line.startswith("Author: "):
             continue
         hits += [(f"history:{sha}", no - base, k) for _, _, k in scan_text("", line, denylist)]
     return hits
